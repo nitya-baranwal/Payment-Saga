@@ -1,0 +1,7 @@
+target/
+.idea/
+*.iml
+.DS_Store
+__pycache__/
+# Private interview prep (kept locally, never published)
+PREP.md

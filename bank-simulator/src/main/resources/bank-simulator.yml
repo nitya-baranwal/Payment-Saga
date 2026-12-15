@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: bank-simulator
+  # The bank has no database and no Kafka. Said explicitly, because in the e2e test all four services share one
+  # classpath: the MySQL driver is there, and Boot would try to build a DataSource with no URL and fail to start.
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+  threads:
+    virtual:
+      enabled: true
+server:
+  port: ${PORT:8084}

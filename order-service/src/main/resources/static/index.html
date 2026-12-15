@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payments Saga Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --canvas: #ECEFF3; --surface: #FFFFFF; --ink: #18212D; --muted: #5B6676; --faint: #8A94A3; --rule: #D5DAE1; --rule-soft: #E7EAEE;
+    --green: #0B7A55; --green-wash: #E2F1EA; --red: #BE3A26; --red-wash: #F8E7E3; --blue: #2754C5; --blue-wash: #E6EDFA;
+    --amber: #9A6400; --amber-wash: #F6EDD8;
+    --sans: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--canvas); color: var(--ink); font: 14px/1.5 var(--sans); }
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 20px 64px; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+
+  /* header */
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 24px; flex-wrap: wrap; margin-bottom: 20px; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
+  .lead { margin: 6px 0 0; color: var(--muted); max-width: 64ch; font-size: 15px; }
+  .services { display: flex; gap: 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .services li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .services li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .services li.up { color: var(--ink); } .services li.up::before { background: var(--green); }
+  .services li.down { color: var(--red); } .services li.down::before { background: transparent; border: 1.5px solid var(--red); }
+  .services small { color: var(--faint); }
+
+  /* layout */
+  .work { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 960px) { .work { grid-template-columns: minmax(0, 1fr); } }
+  .panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; min-width: 0; }
+  .part { padding: 18px 20px; } .part + .part { border-top: 1px solid var(--rule-soft); }
+  h2 { margin: 0 0 4px; font-size: 16px; font-weight: 700; letter-spacing: -0.005em; }
+  .hint { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  code, .id { font-family: var(--mono); font-size: 12px; }
+  code { background: var(--canvas); padding: 1px 5px; border-radius: 4px; }
+
+  /* forms */
+  label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; font-weight: 500; }
+  label b { color: var(--ink); font-weight: 700; }
+  input, select { width: 100%; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); font: inherit; }
+  input[type=range] { padding: 0; border: 0; accent-color: var(--ink); height: 22px; }
+  .row { display: flex; gap: 10px; align-items: flex-end; } .row > * { flex: 1; min-width: 0; } .row .narrow { flex: 0 0 72px; }
+  button { padding: 8px 14px; border-radius: 7px; border: 1px solid var(--ink); background: var(--ink); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: #2C3848; }
+  button.quiet { background: var(--surface); color: var(--ink); border-color: var(--rule); font-weight: 500; }
+  button.quiet:hover { border-color: var(--muted); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .out { margin-top: 10px; font-size: 13px; color: var(--muted); min-height: 1.5em; }
+  .out b { color: var(--ink); }
+  .breaker { margin-top: 12px; font-size: 13px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
+  .cb { font-weight: 800; letter-spacing: .01em; } .cb.CLOSED { color: var(--green); } .cb.OPEN { color: var(--red); } .cb.HALF_OPEN { color: var(--amber); }
+
+  /* orders */
+  .orders-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px 24px; flex-wrap: wrap; padding: 18px 20px 12px; }
+  .tally { display: flex; gap: 6px 20px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 0; }
+  .tally b { font-size: 18px; color: var(--ink); font-weight: 800; margin-right: 4px; }
+  .tally .conf b { color: var(--green); } .tally .canc b { color: var(--red); } .tally .fly b { color: var(--blue); }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 12px; border-top: 1px solid var(--rule-soft); white-space: nowrap; vertical-align: middle; }
+  th { color: var(--faint); font-weight: 500; font-size: 12px; border-top: 0; padding-top: 0; }
+  th:first-child, td:first-child { padding-left: 20px; } th:last-child, td:last-child { padding-right: 20px; }
+  td.r, th.r { text-align: right; }
+  tr.order { cursor: pointer; } tr.order:hover td { background: #F6F7F9; }
+  tr.order.is-open td { background: #F6F7F9; }
+  tr.order td:first-child { box-shadow: inset 3px 0 0 transparent; } tr.order.is-open td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
+  .st { font-size: 12px; font-weight: 700; }
+  .st.CONFIRMED { color: var(--green); } .st.CANCELLED { color: var(--red); }
+  .st.STOCK_PENDING, .st.PAYMENT_PENDING { color: var(--blue); } .st.REFUNDING, .st.RELEASING_STOCK { color: var(--amber); }
+  .reason { color: var(--muted); font-size: 12px; }
+  .empty { padding: 28px 20px; color: var(--muted); }
+
+  /* the route: stock -> payment -> confirmed, compensation drawn back */
+  .rail { display: block; overflow: visible; }
+  .rail .seg { stroke: var(--rule); stroke-width: 2; }
+  .rail .seg.done { stroke: var(--green); }
+  .rail .st-idle { fill: var(--surface); stroke: var(--rule); stroke-width: 2; }
+  .rail .st-done { fill: var(--green); }
+  .rail .st-fail { fill: var(--red-wash); stroke: var(--red); stroke-width: 2; }
+  .rail .st-wait { fill: var(--blue-wash); stroke: var(--blue); stroke-width: 2; }
+  .rail .st-unknown { fill: var(--amber-wash); stroke: var(--amber); stroke-width: 2; }
+  .rail .glyph { font: 700 9px var(--sans); text-anchor: middle; dominant-baseline: central; }
+  .rail .glyph.fail { fill: var(--red); } .rail .glyph.unknown { fill: var(--amber); }
+  .rail .back { fill: none; stroke: var(--red); stroke-width: 1.6; }
+  .rail .back.running { stroke: var(--amber); stroke-dasharray: 3 3; animation: march 0.8s linear infinite; }
+  .rail .wait-ring { fill: none; stroke: var(--blue); stroke-width: 1.5; animation: ping 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes march { to { stroke-dashoffset: -12; } }
+  @keyframes ping { from { transform: scale(1); opacity: .8; } to { transform: scale(2.1); opacity: 0; } }
+  .route-key { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); padding: 0 20px 10px; }
+  .route-key span { display: inline-flex; align-items: center; gap: 5px; }
+  .route-key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+
+  /* saga timeline */
+  td.tl-cell { padding: 4px 20px 16px 44px; background: #F6F7F9; white-space: normal; }
+  ol.tl { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--rule); font-size: 13px; }
+  ol.tl li { position: relative; padding: 3px 0; color: var(--muted); }
+  ol.tl li::before { content: ""; position: absolute; left: -21px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--rule); }
+  ol.tl time { font-family: var(--mono); font-size: 11.5px; color: var(--faint); margin-right: 8px; }
+  ol.tl b { color: var(--ink); font-weight: 600; }
+  ol.tl li.SENT b { color: var(--muted); font-weight: 500; }
+  ol.tl li.SENT::before { background: var(--surface); border: 1.5px solid var(--faint); width: 6px; height: 6px; left: -20px; }
+  ol.tl li.CONFIRMED::before { background: var(--green); } ol.tl li.CONFIRMED b { color: var(--green); }
+  ol.tl li.CANCELLED::before { background: var(--red); } ol.tl li.CANCELLED b { color: var(--red); }
+  ol.tl li.RELEASING_STOCK::before, ol.tl li.REFUNDING::before { background: var(--amber); }
+  ol.tl li.RELEASING_STOCK b, ol.tl li.REFUNDING b { color: var(--amber); }
+  ol.tl li.IGNORED b { color: var(--amber); }
+
+  /* system band */
+  .band { margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr 1fr; }
+  .band > section { padding: 18px 20px; min-width: 0; } .band > section + section { border-left: 1px solid var(--rule-soft); }
+  @media (max-width: 960px) { .band { grid-template-columns: minmax(0, 1fr); } .band > section + section { border-left: 0; border-top: 1px solid var(--rule-soft); } }
+  .band table th, .band table td { padding: 6px 0; } .band table th { padding-top: 4px; }
+  .band table td.r, .band table th.r { padding-left: 12px; }
+  .neg { color: var(--red); }
+  .checks { list-style: none; margin: 0; padding: 0; }
+  .checks li { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; padding: 7px 0; border-top: 1px solid var(--rule-soft); }
+  .checks li:first-child { border-top: 0; }
+  .checks .mark { grid-row: span 2; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; background: var(--green); margin-top: 1px; }
+  .checks li.bad .mark { background: var(--red); }
+  .checks li.wait .mark { background: var(--blue); }
+  .checks span { font-weight: 600; } .checks small { color: var(--muted); font-size: 12px; }
+  .verdict { font-size: 13px; font-weight: 600; color: var(--green); margin: 0 0 8px; } .verdict.bad { color: var(--red); }
+
+  @media (prefers-reduced-motion: reduce) { .rail .back.running, .rail .wait-ring { animation: none; } }
+  @media (max-width: 600px) { main { padding: 20px 16px 48px; } h1 { font-size: 24px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Payments Saga</h1>
+      <p class="lead">Each order reserves stock, then charges the card. If a step fails, the steps that succeeded are undone. Break the bank and the correctness checks should still pass.</p>
+    </div>
+    <ul class="services" aria-label="Service status">
+      <li id="s-order">Order <small>:8081</small></li><li id="s-inventory">Inventory <small>:8082</small></li><li id="s-payment">Payment <small>:8083</small></li><li id="s-bank">Bank <small>:8084</small></li>
+    </ul>
+  </header>
+
+  <div class="work">
+    <aside class="panel">
+      <section class="part">
+        <h2>Place an order</h2>
+        <p class="hint">The bank declines customers whose name starts with <code>broke-</code>. Every order gets its own <code>Idempotency-Key</code>.</p>
+        <label for="cust">Customer</label>
+        <select id="cust"><option>priya</option><option>ravi</option><option>anu</option><option>broke-bob</option></select>
+        <div class="row">
+          <div><label for="sku">Item</label><select id="sku"></select></div>
+          <div class="narrow"><label for="qty">Qty</label><input id="qty" type="number" min="1" max="5" value="1"></div>
+        </div>
+        <div class="btns"><button id="place">Place order</button><button class="quiet" id="retry" disabled title="Re-send the last request with the same key, like a client whose first try timed out">Retry with same key</button><button class="quiet" id="misuse" disabled title="Re-use the last key for a different request">Reuse key, change order</button></div>
+        <div class="out" id="place-out" aria-live="polite"></div>
+      </section>
+
+      <section class="part">
+        <h2>Send a burst</h2>
+        <p class="hint">Many orders at once. One in five comes from a customer the bank declines.</p>
+        <div class="row"><div><label for="burst-n">Orders</label><input id="burst-n" type="number" min="1" max="500" value="40"></div><button id="burst" style="flex:0 0 auto">Send burst</button></div>
+        <div class="out" id="burst-out" aria-live="polite"></div>
+      </section>
+
+      <section class="part">
+        <h2>Break the bank</h2>
+        <p class="hint">Payment retries 3 times, then gives up quickly. When half of the last 100 calls fail, it stops calling the bank for 5 s. A lost reply means the bank charged the card but the answer never arrived.</p>
+        <label for="fr">Failed calls <b id="fr-v">0 %</b></label><input type="range" id="fr" min="0" max="100" value="0">
+        <label for="lr">Lost replies <b id="lr-v">0 %</b></label><input type="range" id="lr" min="0" max="100" value="0">
+        <label for="lat">Extra latency <b id="lat-v">0 ms</b></label><input type="range" id="lat" min="0" max="3000" step="100" value="0">
+        <div class="btns"><button class="quiet" id="calm">Reset the bank</button></div>
+        <div class="breaker">Calls to the bank: <span class="cb" id="cb">–</span> <span id="cb-x"></span></div>
+      </section>
+    </aside>
+
+    <section class="panel">
+      <div class="orders-head">
+        <h2>Orders</h2>
+        <p class="tally">
+          <span class="conf"><b id="k-conf">–</b>confirmed</span>
+          <span class="canc"><b id="k-canc">–</b>cancelled</span>
+          <span class="fly"><b id="k-flight">–</b>in progress</span>
+          <span><b id="k-p99">–</b>saga time, median / p99</span>
+        </p>
+      </div>
+      <div class="route-key" aria-hidden="true">
+        <span>Route: stock, then payment, then confirmed</span>
+        <span><i style="background:var(--green)"></i>done</span>
+        <span><i style="background:var(--blue)"></i>waiting</span>
+        <span><i style="background:var(--red)"></i>failed, red line = undone</span>
+        <span><i style="background:var(--amber)"></i>outcome unknown or undo running</span>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Order</th><th>Route</th><th>Customer</th><th>Items</th><th class="r">Amount</th><th>Status</th><th class="r">Took</th></tr></thead>
+        <tbody id="orders"><tr><td colspan="7" class="empty">No orders yet. Place one on the left.</td></tr></tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <div class="band panel">
+    <section>
+      <h2>Inventory</h2>
+      <p class="hint">Available plus allocated must equal the total.</p>
+      <table><thead><tr><th>Item</th><th class="r">Total</th><th class="r">Available</th><th class="r">Allocated</th></tr></thead><tbody id="inv"></tbody></table>
+    </section>
+    <section>
+      <h2>Ledger</h2>
+      <p class="hint">Double-entry: every journal sums to zero. A refund is a new reversing journal.</p>
+      <table><thead><tr><th>Account</th><th class="r">Balance</th><th class="r">Postings</th></tr></thead><tbody id="ledger"></tbody></table>
+      <div class="out" id="pay-x"></div>
+    </section>
+    <section>
+      <h2>Correctness checks</h2>
+      <p class="verdict" id="verdict"></p>
+      <ul class="checks" id="checks"></ul>
+    </section>
+  </div>
+</main>
+
+<script>
+const q = new URLSearchParams(location.search), host = location.hostname || "localhost";
+const API = { order: "", inventory: q.get("inventory") || `http://${host}:8082`, payment: q.get("payment") || `http://${host}:8083`, bank: q.get("bank") || `http://${host}:8084` };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = (c) => (Number(c) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+const words = (s) => String(s || "").toLowerCase().replaceAll("_", " ");
+
+async function call(svc, method, path, body, headers = {}) {
+  try {
+    const r = await fetch(API[svc] + path, { method, headers: { ...(body ? { "content-type": "application/json" } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+    let data = null; try { data = await r.json(); } catch (_) {}
+    return { status: r.status, data, headers: r.headers };
+  } catch (_) { return { status: 0, data: null }; }
+}
+
+// ---------- place ----------
+let last = null; // {key, body}
+const place = (key, body) => call("order", "POST", "/api/orders", body, { "Idempotency-Key": key });
+$("place").onclick = async () => {
+  const body = { customerId: $("cust").value, items: [{ sku: $("sku").value, qty: Number($("qty").value) }] };
+  last = { key: uuid(), body };
+  const r = await place(last.key, body);
+  $("retry").disabled = $("misuse").disabled = r.status !== 202;
+  $("place-out").innerHTML = r.status === 202 ? `<b>202 Accepted.</b> Order <code>${esc(r.data.id.slice(0, 8))}</code> is on its way. Its route is open on the right.`
+    : `<b>${r.status || "No answer"}.</b> ${esc(r.data?.detail || r.data?.title || "The order service isn't reachable.")}`;
+  if (r.data?.id) open.add(r.data.id);
+  refreshOrders();
+};
+$("retry").onclick = async () => {
+  const r = await place(last.key, last.body);
+  $("place-out").innerHTML = `<b>${r.status}, replayed.</b> The same order <code>${esc(r.data?.id?.slice(0, 8))}</code> came back (<code>Idempotent-Replayed: ${esc(r.headers?.get("Idempotent-Replayed"))}</code>). No second order, no second charge.`;
+};
+$("misuse").onclick = async () => {
+  const body = { ...last.body, items: [{ ...last.body.items[0], qty: last.body.items[0].qty + 1 }] };
+  const r = await place(last.key, body);
+  $("place-out").innerHTML = `<b>${r.status} ${esc(r.data?.title || "")}.</b> The key was already used for a different order, so the server refuses instead of guessing which one you meant.`;
+};
+$("burst").onclick = async () => {
+  const n = Math.min(500, Math.max(1, Number($("burst-n").value))), skus = [...$("sku").options].map((o) => o.value).filter((s) => s !== "MACBOOK");
+  $("burst").disabled = true; const t0 = performance.now();
+  const res = await Promise.all(Array.from({ length: n }, (_, i) => place(uuid(), { customerId: (i % 5 === 0 ? "broke-" : "burst-") + i, items: [{ sku: skus[i % skus.length], qty: 1 + (i % 2) }] })));
+  const ok = res.filter((r) => r.status === 202).length;
+  $("burst-out").innerHTML = `<b>${ok} of ${n}</b> accepted in ${Math.round(performance.now() - t0)} ms. Their sagas finish in the background.`;
+  $("burst").disabled = false; refreshOrders();
+};
+
+// ---------- bank chaos ----------
+function showChaos() { $("fr-v").textContent = $("fr").value + " %"; $("lr-v").textContent = $("lr").value + " %"; $("lat-v").textContent = $("lat").value + " ms"; }
+async function pushChaos() {
+  showChaos();
+  await call("bank", "PUT", "/api/bank/chaos", { failureRate: $("fr").value / 100, lostReplyRate: $("lr").value / 100, latencyMs: Number($("lat").value) });
+}
+["fr", "lr", "lat"].forEach((id) => { $(id).addEventListener("change", pushChaos); $(id).addEventListener("input", showChaos); });
+$("calm").onclick = () => { $("fr").value = 0; $("lr").value = 0; $("lat").value = 0; pushChaos(); };
+
+// ---------- the route diagram ----------
+// Stations: stock (0), payment (1), confirmed (2). A red line back to stock = the steps that were undone.
+const STOCK_REASONS = /^(OUT_OF_STOCK|UNKNOWN_SKU|BAD_QUANTITY|ALREADY_RELEASED|REJECTED_BEFORE)/;
+function route(o) {
+  const s = ["idle", "idle", "idle"]; let back = null, running = false;
+  const r = o.reason || "";
+  switch (o.status) {
+    case "CONFIRMED": s[0] = s[1] = s[2] = "done"; break;
+    case "STOCK_PENDING": s[0] = "wait"; break;
+    case "PAYMENT_PENDING": s[0] = "done"; s[1] = "wait"; break;
+    case "RELEASING_STOCK": case "REFUNDING": case "CANCELLED":
+      running = o.status !== "CANCELLED";
+      if (r === "TIMEOUT_STOCK") { s[0] = "unknown"; }
+      else if (STOCK_REASONS.test(r)) { s[0] = "fail"; }
+      else if (r === "CUSTOMER_CANCELLED") { s[0] = s[1] = s[2] = "done"; back = 2; }
+      else if (r === "TIMEOUT_PAYMENT") { s[0] = "done"; s[1] = "unknown"; back = 1; }
+      else { s[0] = "done"; s[1] = "fail"; back = 1; }
+  }
+  return { s, back, running };
+}
+function rail(o) {
+  const { s, back, running } = route(o), X = [8, 46, 84], Y = 10;
+  let g = "";
+  for (let i = 0; i < 2; i++) g += `<line class="seg ${s[i] === "done" && s[i + 1] !== "idle" ? "done" : ""}" x1="${X[i] + 6}" y1="${Y}" x2="${X[i + 1] - 6}" y2="${Y}"/>`;
+  if (back !== null) g += `<path class="back ${running ? "running" : ""}" d="M${X[back]} ${Y + 7} C ${X[back]} ${Y + 17}, ${X[0]} ${Y + 17}, ${X[0]} ${Y + 8}"/><path class="back" d="M${X[0] - 3} ${Y + 11} L${X[0]} ${Y + 7.5} L${X[0] + 3} ${Y + 11}" style="${running ? "stroke:var(--amber)" : ""}"/>`;
+  s.forEach((st, i) => {
+    g += `<circle class="st-${st}" cx="${X[i]}" cy="${Y}" r="${st === "done" ? 5.5 : 5}"/>`;
+    if (st === "fail") g += `<text class="glyph fail" x="${X[i]}" y="${Y + 0.5}">×</text>`;
+    if (st === "unknown") g += `<text class="glyph unknown" x="${X[i]}" y="${Y + 0.5}">?</text>`;
+    if (st === "wait") g += `<circle class="wait-ring" cx="${X[i]}" cy="${Y}" r="5"/>`;
+  });
+  return `<svg class="rail" width="94" height="30" viewBox="0 0 94 30" role="img" aria-label="${esc(words(o.status))}${o.reason ? ": " + esc(words(o.reason)) : ""}">${g}</svg>`;
+}
+
+// ---------- orders ----------
+const open = new Set(q.getAll("open")); // ?open=<orderId> (repeatable) opens that order's saga timeline: linkable orders
+const timelines = new Map();            // cached so open timelines don't flash "loading" on every refresh
+const fmtItems = (s) => { try { return JSON.parse(s).map((i) => `${i.qty}× ${i.sku}`).join(", "); } catch (_) { return ""; } };
+const stepHtml = (steps) => `<ol class="tl">${steps.map((s) => `<li class="${esc(s.step)}"><time>${new Date(s.at).toLocaleTimeString()}</time><b>${esc(words(s.step))}</b> ${esc(s.detail || "")}</li>`).join("")}</ol>`;
+async function refreshOrders() {
+  const [list, stats] = await Promise.all([call("order", "GET", "/api/orders?limit=40"), call("order", "GET", "/api/orders/stats")]);
+  if (stats.status === 200) {
+    const by = Object.fromEntries(stats.data.byStatus.map((x) => [x.status, Number(x.n)]));
+    $("k-conf").textContent = (by.CONFIRMED ?? 0).toLocaleString(); $("k-canc").textContent = (by.CANCELLED ?? 0).toLocaleString();
+    $("k-flight").textContent = Object.entries(by).filter(([k]) => k !== "CONFIRMED" && k !== "CANCELLED").reduce((a, [, v]) => a + v, 0);
+    const s = stats.data.sagaMs; $("k-p99").textContent = s ? `${Math.round(s.p50).toLocaleString()} / ${Math.round(s.p99).toLocaleString()} ms` : "–";
+  }
+  if (list.status !== 200) return;
+  if (!list.data.length) { $("orders").innerHTML = `<tr><td colspan="7" class="empty">No orders yet. Place one on the left.</td></tr>`; return; }
+  const rows = [];
+  for (const o of list.data) {
+    const done = o.status === "CONFIRMED" || o.status === "CANCELLED", isOpen = open.has(o.id);
+    rows.push(`<tr class="order ${isOpen ? "is-open" : ""}" data-id="${o.id}" tabindex="0" aria-expanded="${isOpen}">
+      <td class="id">${o.id.slice(0, 8)}</td><td>${rail(o)}</td><td>${esc(o.customer_id)}</td><td>${esc(fmtItems(o.items))}</td><td class="r">${money(o.amount_cents)}</td>
+      <td><span class="st ${o.status}">${esc(words(o.status))}</span>${o.reason ? ` <span class="reason">${esc(words(o.reason))}</span>` : ""}</td>
+      <td class="r">${done ? Math.round(o.took_ms).toLocaleString() + " ms" : "…"}</td></tr>`);
+    if (isOpen) rows.push(`<tr><td colspan="7" class="tl-cell" id="tl-${o.id}">${timelines.get(o.id) || "Loading the saga…"}</td></tr>`);
+  }
+  $("orders").innerHTML = rows.join("");
+  for (const id of open) {
+    if (!$("tl-" + id)) continue;
+    const d = await call("order", "GET", "/api/orders/" + id);
+    if (d.status === 200) { timelines.set(id, stepHtml(d.data.steps)); const el = $("tl-" + id); if (el) el.innerHTML = timelines.get(id); }
+  }
+}
+function toggle(tr) { const id = tr.dataset.id; open.has(id) ? (open.delete(id), timelines.delete(id)) : open.add(id); refreshOrders(); }
+$("orders").addEventListener("click", (e) => { const tr = e.target.closest("tr.order"); if (tr) toggle(tr); });
+$("orders").addEventListener("keydown", (e) => { const tr = e.target.closest("tr.order"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(tr); } });
+
+// ---------- inventory, ledger, checks ----------
+const status = (id, ok) => { $(id).className = ok ? "up" : "down"; };
+async function refreshSide() {
+  const [inv, invCheck, bal, led, pay, bank] = await Promise.all([
+    call("inventory", "GET", "/api/inventory"), call("inventory", "GET", "/api/inventory/check"),
+    call("payment", "GET", "/api/ledger/balances"), call("payment", "GET", "/api/ledger/check"),
+    call("payment", "GET", "/api/payments/stats"), call("bank", "GET", "/api/bank/stats")]);
+  status("s-inventory", inv.status === 200); status("s-payment", pay.status === 200); status("s-bank", bank.status === 200);
+  if (inv.status === 200) {
+    $("inv").innerHTML = inv.data.map((p) => `<tr><td>${esc(p.sku)}</td><td class="r">${p.total.toLocaleString()}</td><td class="r">${p.available.toLocaleString()}</td><td class="r">${p.allocated.toLocaleString()}</td></tr>`).join("");
+    if (!$("sku").options.length) $("sku").innerHTML = inv.data.map((p) => `<option>${esc(p.sku)}</option>`).join("");
+  }
+  if (bal.status === 200) $("ledger").innerHTML = bal.data.map((a) => `<tr><td>${esc(words(a.account))}</td><td class="r ${a.balance_cents < 0 ? "neg" : ""}">${money(a.balance_cents)}</td><td class="r">${a.postings}</td></tr>`).join("") || `<tr><td colspan="3" style="color:var(--muted)">No money has moved yet.</td></tr>`;
+  if (pay.status === 200) {
+    const c = pay.data.circuit, label = { CLOSED: "flowing", OPEN: "stopped", HALF_OPEN: "testing" }[c.state] || c.state;
+    $("cb").textContent = label; $("cb").className = "cb " + c.state;
+    $("cb-x").textContent = `(circuit ${c.state.toLowerCase().replace("_", "-")}, ${c.failureRate < 0 ? "no failures measured yet" : c.failureRate.toFixed(0) + " % failing"}, ${c.notPermittedCalls} calls refused)`;
+    $("pay-x").innerHTML = `Declined because the bank was down: <b>${pay.data.declinedBankUnavailable}</b>, circuit open: <b>${pay.data.declinedCircuitOpen}</b>. Voids sent: <b>${pay.data.voidsAtBank}</b>. Duplicates skipped: <b>${pay.data.duplicatesSkipped}</b>.`;
+  }
+  const checks = []; let bad = 0, waiting = 0;
+  const add = (label, state, detail) => { if (state === "bad") bad++; if (state === "wait") waiting++; checks.push(`<li class="${state}"><span class="mark" aria-hidden="true">${state === "bad" ? "✕" : state === "wait" ? "…" : "✓"}</span><span>${label}</span><small>${detail}</small></li>`); };
+  if (invCheck.status === 200) add("Stock adds up", Number(invCheck.data.broken_products) === 0 ? "ok" : "bad", "available + allocated = total, for every item");
+  if (led.status === 200) {
+    add("Ledger balances", Number(led.data.sum_of_all_postings) === 0 && Number(led.data.unbalanced_journals) === 0 ? "ok" : "bad", `sum of all postings: ${led.data.sum_of_all_postings}`);
+    add("Nobody charged twice", Number(led.data.double_postings) === 0 ? "ok" : "bad", `orders charged twice: ${led.data.double_postings}`);
+    add("Revenue equals authorized payments", Number(led.data.revenue_cents) === Number(led.data.authorized_cents) ? "ok" : "bad", `${money(led.data.revenue_cents)} and ${money(led.data.authorized_cents)}`);
+    if (bank.status === 200) {
+      const inFlight = Number($("k-flight").textContent) > 0, match = Number(bank.data.approvedNotRefundedCents) === Number(led.data.authorized_cents);
+      add("Our books match the bank", match ? "ok" : inFlight ? "wait" : "bad", match ? `the bank holds ${money(bank.data.approvedNotRefundedCents)}, the same as our revenue` : inFlight ? "sagas still running, waiting for them to finish" : `bank ${money(bank.data.approvedNotRefundedCents)}, ours ${money(led.data.authorized_cents)}`);
+    }
+  }
+  $("checks").innerHTML = checks.join("");
+  const v = $("verdict");
+  v.className = "verdict" + (bad ? " bad" : "");
+  v.textContent = !checks.length ? "Waiting for the services to answer." : bad ? `${bad} of ${checks.length} checks failing.` : waiting ? `Checking: ${waiting} waits for running sagas.` : `All ${checks.length} hold, recomputed every 2 s.`;
+}
+async function health() { const r = await call("order", "GET", "/actuator/health"); status("s-order", r.status === 200); }
+call("bank", "GET", "/api/bank/chaos").then((r) => { if (r.status === 200) { $("fr").value = r.data.failureRate * 100; $("lr").value = r.data.lostReplyRate * 100; $("lat").value = r.data.latencyMs; showChaos(); } });
+refreshSide(); refreshOrders(); health();
+setInterval(refreshOrders, 1000); setInterval(refreshSide, 2000); setInterval(health, 5000);
+</script>
+</body>
+</html>

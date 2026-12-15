@@ -1,0 +1,2 @@
+INSERT IGNORE INTO prices(sku, price_cents) VALUES
+  ('PS5', 49999), ('XBOX', 49999), ('SWITCH', 44999), ('AIRPODS', 24999), ('MACBOOK', 109999);

@@ -1,0 +1,75 @@
+# Shared defaults, imported by every service's application.yml (spring.config.import).
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL:20}
+      connection-timeout: 2000
+      data-source-properties:
+        connectTimeout: 2000
+        socketTimeout: 10000          # ms: a hung MySQL must not hang threads forever
+        rewriteBatchedStatements: true
+        # DATETIME has no zone: without these, each JVM stored Instants in ITS OWN wall-clock time. An IST laptop and
+        # a UTC container disagreed by 5.5 h on created_at AND deadline_at (timeouts fire hours late, or at once).
+        # Pin the connection to UTC, and make the session UTC too, so CURRENT_TIMESTAMP defaults agree with Java.
+        connectionTimeZone: UTC
+        forceConnectionTimeZoneToSession: true
+  sql:
+    init:
+      mode: always              # each service sets schema-locations: common-schema.sql + <service>-schema.sql
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all                       # + idempotence (Kafka default): no loss, no duplicates from producer retries
+      properties:
+        enable.idempotence: true
+        linger.ms: 2
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false       # offsets committed by the container after the handler's DB tx committed
+    template:
+      observation-enabled: true       # producer spans + traceparent header
+    listener:
+      observation-enabled: true       # consumer spans continue the producer's trace
+      concurrency: ${KAFKA_CONCURRENCY:6}   # = partitions: one thread per partition (3 left half idle -> stock timeouts under load)
+  threads:
+    virtual:
+      enabled: true
+
+saga:
+  kafka:
+    partitions: 6
+  outbox:
+    interval: PT0.05S
+    batch-size: 200
+
+management:
+  observations:
+    enable:
+      # No trace per @Scheduled run: the outbox relay ticks every 50 ms per service, which flooded Jaeger with
+      # ~60 empty traces/s and buried the order traces. The relay still continues each message's own trace.
+      tasks.scheduled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,circuitbreakers
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+      export:
+        enabled: ${TRACING_EXPORT:true}
+  metrics:
+    distribution:
+      percentiles:
+        http.server.requests: 0.5, 0.95, 0.99
+
+logging:
+  level:
+    org.apache.kafka: WARN
+    io.opentelemetry.exporter: ERROR

@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: payment-service
+  config:
+    import: classpath:saga-defaults.yml
+  sql:
+    init:
+      schema-locations: classpath:common-schema.sql,classpath:payment-schema.sql
+      # Explicit, even though payments has no seed data: left unset, Boot falls back to classpath:data.sql, which
+      # in a shared classpath (e2e) can be ANOTHER service's file (it ran inventory's seed against payments).
+      data-locations: optional:classpath:payment-data.sql
+  datasource:
+    username: ${DB_USER:payments}
+    password: ${DB_PASSWORD:payments}
+    url: ${DB_URL:jdbc:mysql://localhost:3306/payments}
+server:
+  port: ${PORT:8083}
+
+bank:
+  url: ${BANK_URL:http://localhost:8084}
+  read-timeout: PT1S
+
+resilience4j:
+  retry:
+    instances:
+      bank:
+        max-attempts: 3
+        wait-duration: 100ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - dev.saga.payment.BankClient$BankUnavailable
+  circuitbreaker:
+    instances:
+      bank:
+        sliding-window-type: COUNT_BASED
+        # 100, not 20: with 20 calls a 19 %-flaky bank crossed 50 % by chance and the 5 s open state threw away
+        # ~25 % of orders (measured). 100 calls keeps noise below the threshold; a real outage still trips it.
+        sliding-window-size: 100
+        minimum-number-of-calls: 50
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 5s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - dev.saga.payment.BankClient$BankUnavailable

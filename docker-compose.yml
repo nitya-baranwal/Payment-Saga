@@ -1,0 +1,71 @@
+# Infrastructure for local runs:  docker compose up -d        (MySQL, Kafka, Jaeger)
+# Everything incl. the 4 services:  docker compose --profile apps up -d --build
+name: payments-saga        # fixed project name: container names don't depend on the folder name
+services:
+  mysql:
+    # init script baked in (no bind mount: works even where Docker may not mount the project folder)
+    build:
+      context: ./deploy
+      dockerfile_inline: |
+        FROM mysql:8.4
+        COPY mysql-init.sql /docker-entrypoint-initdb.d/init.sql
+    image: saga-mysql:local
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports: ["3306:3306"]
+    healthcheck: {test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"], interval: 3s, retries: 30}
+
+  kafka:
+    image: apache/kafka:3.9.1         # KRaft mode: no ZooKeeper
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: HOST://:9092,DOCKER://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,DOCKER:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"   # topics are declared by the services
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      retries: 30
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.60.0
+    ports: ["16686:16686", "4318:4318"]     # UI, OTLP over HTTP
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+  # ---- the services (profile "apps") --------------------------------------------------------------
+  order-service:
+    profiles: [apps]
+    build: {context: ., args: {SERVICE: order-service}}
+    ports: ["8081:8081"]
+    environment: &app-env
+      DB_URL: jdbc:mysql://mysql:3306/orders
+      KAFKA_BOOTSTRAP: kafka:19092
+      OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+    depends_on: &deps {mysql: {condition: service_healthy}, kafka: {condition: service_healthy}}
+  inventory-service:
+    profiles: [apps]
+    build: {context: ., args: {SERVICE: inventory-service}}
+    ports: ["8082:8082"]
+    environment: {<<: *app-env, DB_URL: "jdbc:mysql://mysql:3306/inventory"}
+    depends_on: *deps
+  payment-service:
+    profiles: [apps]
+    build: {context: ., args: {SERVICE: payment-service}}
+    ports: ["8083:8083"]
+    environment: {<<: *app-env, DB_URL: "jdbc:mysql://mysql:3306/payments", BANK_URL: "http://bank-simulator:8084"}
+    depends_on: *deps
+  bank-simulator:
+    profiles: [apps]
+    build: {context: ., args: {SERVICE: bank-simulator}}
+    ports: ["8084:8084"]

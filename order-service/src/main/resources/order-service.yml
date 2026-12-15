@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: order-service
+  config:
+    import: classpath:saga-defaults.yml
+  sql:
+    init:
+      schema-locations: classpath:common-schema.sql,classpath:order-schema.sql
+      data-locations: classpath:order-data.sql
+  datasource:
+    username: ${DB_USER:orders}
+    password: ${DB_PASSWORD:orders}
+    url: ${DB_URL:jdbc:mysql://localhost:3306/orders}
+server:
+  port: ${PORT:8081}
+
+saga:
+  timeouts:
+    stock: ${SAGA_STOCK_TIMEOUT:PT10S}       # no StockReserved/Rejected by then -> compensate
+    payment: ${SAGA_PAYMENT_TIMEOUT:PT15S}   # bank: 3 attempts x 1 s timeout + backoff fits well inside
+    sweep: PT1S

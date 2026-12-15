@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: inventory-service
+  config:
+    import: classpath:saga-defaults.yml
+  sql:
+    init:
+      schema-locations: classpath:common-schema.sql,classpath:inventory-schema.sql
+      data-locations: classpath:inventory-data.sql
+  datasource:
+    username: ${DB_USER:inventory}
+    password: ${DB_PASSWORD:inventory}
+    url: ${DB_URL:jdbc:mysql://localhost:3306/inventory}
+server:
+  port: ${PORT:8082}
